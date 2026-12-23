@@ -25,7 +25,7 @@ Scanned PDFs without a text layer are out of scope: run OCR on them first.
 | Table extraction with pdfplumber | Available |
 | CLI with CSV and JSON output | Available |
 | Health endpoint | Available |
-| Page selection | Planned |
+| Page selection | Available |
 | Text-based strategy for tables without ruling lines | Planned |
 | One CSV file per table | Planned |
 | Lattice detection with merged cells | Planned |
@@ -82,6 +82,7 @@ listed in [.env.example](.env.example).
 ```bash
 uv run pdf-tables report.pdf                 # CSV, tables separated by a blank line
 uv run pdf-tables report.pdf --format json
+uv run pdf-tables report.pdf --pages 1,3-5   # only these pages, numbered from 1
 ```
 
 JSON output is a list of tables. `page` and `index` both start at 1.
@@ -96,14 +97,15 @@ JSON output is a list of tables. `page` and `index` both start at 1.
 ]
 ```
 
-The command exits with status 1 and prints an error if the file cannot be read.
+The command exits with status 1 and prints an error if the file cannot be read, or if
+`--pages` is malformed or names a page outside the document.
 
 ### Python
 
 ```python
 from pdf_tables import extract_tables
 
-for table in extract_tables("report.pdf"):
+for table in extract_tables("report.pdf", pages="1,3-5"):  # omit pages to read them all
     print(table.page, table.rows)
 ```
 

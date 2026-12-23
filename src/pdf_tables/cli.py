@@ -15,12 +15,16 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="pdf-tables", description="Extract tables from a PDF.")
     parser.add_argument("pdf", help="path to the PDF file")
     parser.add_argument("-f", "--format", choices=["csv", "json"], default="csv")
+    parser.add_argument("-p", "--pages", help="pages to read, such as 1,3-5 (default: all)")
     args = parser.parse_args(argv)
 
     try:
-        tables = extract_tables(args.pdf)
+        tables = extract_tables(args.pdf, args.pages)
     except (OSError, PdfminerException) as exc:
         print(f"error: cannot read {args.pdf}: {exc!r}", file=sys.stderr)
+        return 1
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
         return 1
 
     if args.format == "json":
