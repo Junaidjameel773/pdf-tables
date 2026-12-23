@@ -28,6 +28,7 @@ Scanned PDFs without a text layer are out of scope: run OCR on them first.
 | Page selection | Available |
 | Text-based strategy for tables without ruling lines | Available |
 | One CSV file per table | Available |
+| Whitespace cleanup, empty rows and columns removed | Available |
 | Lattice detection with merged cells | Planned |
 | Automatic strategy selection | Planned |
 | PDF upload endpoint | Planned |
@@ -93,6 +94,9 @@ of the files already exists, nothing is written unless you add `--force`.
 
 The default strategy, `lines`, needs ruling lines around cells. `text` infers rows and columns from
 word alignment instead; it can also pick up ordinary paragraphs, so combine it with `--pages`.
+
+Line breaks and repeated spaces inside a cell become one space. Rows and columns that are entirely
+empty are removed, and every row of a table has the same length.
 
 JSON output is a list of tables. `page` and `index` both start at 1.
 

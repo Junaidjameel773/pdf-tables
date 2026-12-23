@@ -2,6 +2,7 @@
 
 import re
 from dataclasses import dataclass
+from itertools import zip_longest
 from pathlib import Path
 
 import pdfplumber
@@ -33,10 +34,19 @@ def select_pages(spec: str, page_count: int) -> list[int]:
     return sorted(selected)
 
 
+def normalize_rows(rows: list[list[str | None]]) -> list[list[str]]:
+    """Collapse whitespace in cells, drop empty rows and columns, pad rows to equal length."""
+    cleaned = [[" ".join((cell or "").split()) for cell in row] for row in rows]
+    columns = [column for column in zip_longest(*cleaned, fillvalue="") if any(column)]
+    return [list(row) for row in zip(*columns, strict=True) if any(row)]
+
+
 def extract_tables(
     path: str | Path, pages: str | None = None, strategy: str = "lines"
 ) -> list[Table]:
-    """Return every table pdfplumber finds, in page order. Empty cells become "".
+    """Return every table pdfplumber finds, in page order, with normalized rows.
+
+    Empty cells become "". Tables without any text are skipped.
 
     `pages` limits extraction to 1-based pages, for example "1,3-5". Malformed ranges and
     pages outside the document raise ValueError.
@@ -51,8 +61,9 @@ def extract_tables(
         selected = pdf.pages
         if pages is not None:
             selected = [pdf.pages[number - 1] for number in select_pages(pages, len(pdf.pages))]
-        return [
-            Table(page.page_number, index, [[cell or "" for cell in row] for row in rows])
-            for page in selected
-            for index, rows in enumerate(page.extract_tables(settings), start=1)
-        ]
+        tables = []
+        for page in selected:
+            normalized = (normalize_rows(rows) for rows in page.extract_tables(settings))
+            for index, rows in enumerate(filter(None, normalized), start=1):
+                tables.append(Table(page.page_number, index, rows))
+        return tables

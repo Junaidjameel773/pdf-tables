@@ -8,7 +8,7 @@ from fpdf import FPDF
 from pdf_tables import Table, extract_tables
 from pdf_tables.api import app
 from pdf_tables.cli import main, to_csv, write_files
-from pdf_tables.extract import select_pages
+from pdf_tables.extract import normalize_rows, select_pages
 
 ROWS = [["Item", "Qty"], ["Apple", "3"], ["Pear, green", ""]]
 BORDERLESS_ROWS = [["Item", "Qty"], ["Apple", "3"], ["Pear", "5"], ["Plum", "8"]]
@@ -97,7 +97,36 @@ def test_text_strategy(borderless_pdf, capsys):
     assert extract_tables(borderless_pdf) == []
     assert main([str(borderless_pdf), "--format", "json", "--strategy", "text"]) == 0
     (table,) = json.loads(capsys.readouterr().out)
-    assert [row for row in table["rows"] if any(row)] == BORDERLESS_ROWS
+    assert table["rows"] == BORDERLESS_ROWS
+
+
+@pytest.mark.parametrize(
+    ("rows", "expected"),
+    [
+        pytest.param([["a\nb", " c \t d "]], [["a b", "c d"]], id="whitespace"),
+        pytest.param([["a", "b"], [None, " "], ["c", ""]], [["a", "b"], ["c", ""]], id="empty-row"),
+        pytest.param([["a", None, "b"], ["", "\n", "c"]], [["a", "b"], ["", "c"]], id="empty-col"),
+        pytest.param([["a"], ["b", "c"]], [["a", ""], ["b", "c"]], id="uneven-rows"),
+        pytest.param([[None, ""], [" "]], [], id="all-empty"),
+        pytest.param([], [], id="no-rows"),
+    ],
+)
+def test_normalize_rows(rows, expected):
+    assert normalize_rows(rows) == expected
+
+
+def test_tables_without_text_are_skipped(tmp_path):
+    pdf = FPDF()
+    pdf.set_font("Helvetica", size=12)
+    pdf.add_page()
+    for rows in ([["", ""], ["", ""]], ROWS):
+        with pdf.table() as table:
+            for row in rows:
+                table.row(row)
+        pdf.ln(20)
+    path = tmp_path / "blank.pdf"
+    pdf.output(str(path))
+    assert extract_tables(path) == [Table(1, 1, ROWS)]
 
 
 def test_unknown_strategy(table_pdf, capsys):
