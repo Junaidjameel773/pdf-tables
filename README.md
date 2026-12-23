@@ -26,7 +26,7 @@ Scanned PDFs without a text layer are out of scope: run OCR on them first.
 | CLI with CSV and JSON output | Available |
 | Health endpoint | Available |
 | Page selection | Available |
-| Text-based strategy for tables without ruling lines | Planned |
+| Text-based strategy for tables without ruling lines | Available |
 | One CSV file per table | Planned |
 | Lattice detection with merged cells | Planned |
 | Automatic strategy selection | Planned |
@@ -83,7 +83,11 @@ listed in [.env.example](.env.example).
 uv run pdf-tables report.pdf                 # CSV, tables separated by a blank line
 uv run pdf-tables report.pdf --format json
 uv run pdf-tables report.pdf --pages 1,3-5   # only these pages, numbered from 1
+uv run pdf-tables report.pdf --strategy text # tables without ruling lines
 ```
+
+The default strategy, `lines`, needs ruling lines around cells. `text` infers rows and columns from
+word alignment instead; it can also pick up ordinary paragraphs, so combine it with `--pages`.
 
 JSON output is a list of tables. `page` and `index` both start at 1.
 
