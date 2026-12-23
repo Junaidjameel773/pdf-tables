@@ -1,0 +1,144 @@
+<div align="center">
+
+# pdf-tables
+
+**Extract tables from PDFs to CSV or JSON, from the command line or over HTTP.**
+
+[![CI](https://github.com/Junaidjameel773/pdf-tables/actions/workflows/ci.yml/badge.svg)](https://github.com/Junaidjameel773/pdf-tables/actions/workflows/ci.yml)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)](https://www.python.org/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[![Status: active development](https://img.shields.io/badge/status-active%20development-orange)](#roadmap)
+
+</div>
+
+pdf-tables pulls tables out of text-based PDFs and returns plain rows. It starts with
+[pdfplumber](https://github.com/jsvine/pdfplumber), and is growing a Camelot-style lattice detector
+for ruled tables with merged cells, plus an optional LLM pass for tables that still come out messy.
+The LLM pass will be off by default, so documents stay on your machine unless you enable it.
+
+Scanned PDFs without a text layer are out of scope: run OCR on them first.
+
+## Features
+
+| Feature | Status |
+| --- | --- |
+| Table extraction with pdfplumber | Available |
+| CLI with CSV and JSON output | Available |
+| Health endpoint | Available |
+| Page selection | Planned |
+| Text-based strategy for tables without ruling lines | Planned |
+| One CSV file per table | Planned |
+| Lattice detection with merged cells | Planned |
+| Automatic strategy selection | Planned |
+| PDF upload endpoint | Planned |
+| Optional LLM cleanup fallback | Planned |
+| Docker image | Planned |
+
+## Architecture
+
+Dashed parts are planned.
+
+```mermaid
+flowchart LR
+    PDF[PDF file] --> CLI[CLI]
+    PDF -.-> API[FastAPI]
+    CLI --> Core[extract_tables]
+    API -.-> Core
+    Core --> Plumber[pdfplumber]
+    Core -.-> Lattice[Lattice detector]
+    Plumber --> Rows[Table rows]
+    Lattice -.-> Rows
+    Rows -.-> LLM[Optional LLM cleanup]
+    Rows --> Out[CSV or JSON]
+    LLM -.-> Out
+```
+
+## Quick start
+
+Requires [uv](https://docs.astral.sh/uv/), which installs a suitable Python if needed.
+
+```bash
+git clone https://github.com/Junaidjameel773/pdf-tables.git
+cd pdf-tables
+uv sync
+uv run pdf-tables report.pdf --format json
+```
+
+## Configuration
+
+No configuration is needed today. These environment variables are reserved for planned features and
+listed in [.env.example](.env.example).
+
+| Variable | Default | Purpose | Status |
+| --- | --- | --- | --- |
+| `PDF_TABLES_MAX_UPLOAD_MB` | `20` | Largest PDF the API accepts | Planned |
+| `PDF_TABLES_LLM_API_KEY` | empty | Enables LLM cleanup when set | Planned |
+| `PDF_TABLES_LLM_MODEL` | empty | Model used for LLM cleanup | Planned |
+
+## Usage
+
+### Command line
+
+```bash
+uv run pdf-tables report.pdf                 # CSV, tables separated by a blank line
+uv run pdf-tables report.pdf --format json
+```
+
+JSON output is a list of tables. `page` and `index` both start at 1.
+
+```json
+[
+  {
+    "page": 1,
+    "index": 1,
+    "rows": [["Item", "Qty"], ["Apple", "3"]]
+  }
+]
+```
+
+The command exits with status 1 and prints an error if the file cannot be read.
+
+### Python
+
+```python
+from pdf_tables import extract_tables
+
+for table in extract_tables("report.pdf"):
+    print(table.page, table.rows)
+```
+
+### HTTP API
+
+```bash
+uv run uvicorn pdf_tables.api:app --reload
+```
+
+| Method | Path | Description | Status |
+| --- | --- | --- | --- |
+| GET | `/health` | Returns `{"status": "ok"}` | Available |
+| POST | `/extract` | Upload a PDF, receive its tables as JSON or CSV | Planned |
+
+Interactive docs are served at `http://127.0.0.1:8000/docs`.
+
+## Development
+
+```bash
+uv sync                      # install dependencies
+uv run pytest                # run tests
+uv run ruff check            # lint
+uv run ruff format           # format
+```
+
+## Roadmap
+
+| Milestone | Focus |
+| --- | --- |
+| v0.1 | Extraction core: page selection, text strategy, file output |
+| v0.2 | Lattice detection, automatic strategy selection, upload endpoint |
+| v0.3 | LLM cleanup, Docker image, documentation, release |
+
+Progress is tracked in the [milestones](https://github.com/Junaidjameel773/pdf-tables/milestones).
+
+## License
+
+[MIT](LICENSE)

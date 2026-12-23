@@ -1,0 +1,42 @@
+[project]
+name = "pdf-tables"
+version = "0.1.0"
+description = "Extract tables from PDFs to CSV or JSON, from the command line or over HTTP."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Junaid Jameel" }]
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115",
+    "pdfplumber>=0.11.5",
+    "uvicorn>=0.34",
+]
+
+[project.scripts]
+pdf-tables = "pdf_tables.cli:main"
+
+[project.urls]
+Repository = "https://github.com/Junaidjameel773/pdf-tables"
+
+[dependency-groups]
+dev = [
+    "fpdf2>=2.8",
+    "httpx2>=2.18.1",
+    "pytest>=8.3",
+    "ruff>=0.9",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
