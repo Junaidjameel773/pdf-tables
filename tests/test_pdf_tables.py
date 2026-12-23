@@ -10,6 +10,7 @@ from pdf_tables.cli import main
 from pdf_tables.extract import select_pages
 
 ROWS = [["Item", "Qty"], ["Apple", "3"], ["Pear, green", ""]]
+BORDERLESS_ROWS = [["Item", "Qty"], ["Apple", "3"], ["Pear", "5"], ["Plum", "8"]]
 
 
 @pytest.fixture
@@ -76,6 +77,34 @@ def test_cli_invalid_pages(table_pdf, capsys, spec):
     captured = capsys.readouterr()
     assert captured.out == ""
     assert captured.err.startswith("error: ")
+
+
+@pytest.fixture
+def borderless_pdf(tmp_path):
+    pdf = FPDF()
+    pdf.set_font("Helvetica", size=12)
+    pdf.add_page()
+    with pdf.table(borders_layout="NONE") as table:
+        for row in BORDERLESS_ROWS:
+            table.row(row)
+    path = tmp_path / "borderless.pdf"
+    pdf.output(str(path))
+    return path
+
+
+def test_text_strategy(borderless_pdf, capsys):
+    assert extract_tables(borderless_pdf) == []
+    assert main([str(borderless_pdf), "--format", "json", "--strategy", "text"]) == 0
+    (table,) = json.loads(capsys.readouterr().out)
+    assert [row for row in table["rows"] if any(row)] == BORDERLESS_ROWS
+
+
+def test_unknown_strategy(table_pdf, capsys):
+    with pytest.raises(ValueError, match="unknown strategy 'magic'"):
+        extract_tables(table_pdf, strategy="magic")
+    with pytest.raises(SystemExit):
+        main([str(table_pdf), "--strategy", "magic"])
+    assert "invalid choice: 'magic'" in capsys.readouterr().err
 
 
 def test_health():

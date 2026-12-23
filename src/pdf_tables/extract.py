@@ -6,6 +6,8 @@ from pathlib import Path
 
 import pdfplumber
 
+STRATEGIES = ("lines", "text")  # names match pdfplumber's own strategies
+
 
 @dataclass(frozen=True)
 class Table:
@@ -31,12 +33,20 @@ def select_pages(spec: str, page_count: int) -> list[int]:
     return sorted(selected)
 
 
-def extract_tables(path: str | Path, pages: str | None = None) -> list[Table]:
+def extract_tables(
+    path: str | Path, pages: str | None = None, strategy: str = "lines"
+) -> list[Table]:
     """Return every table pdfplumber finds, in page order. Empty cells become "".
 
     `pages` limits extraction to 1-based pages, for example "1,3-5". Malformed ranges and
     pages outside the document raise ValueError.
+
+    `strategy` is "lines" for tables with ruling lines or "text" to infer rows and columns from
+    word alignment. Anything else raises ValueError.
     """
+    if strategy not in STRATEGIES:
+        raise ValueError(f"unknown strategy {strategy!r}, expected one of: {', '.join(STRATEGIES)}")
+    settings = {"vertical_strategy": strategy, "horizontal_strategy": strategy}
     with pdfplumber.open(path) as pdf:
         selected = pdf.pages
         if pages is not None:
@@ -44,5 +54,5 @@ def extract_tables(path: str | Path, pages: str | None = None) -> list[Table]:
         return [
             Table(page.page_number, index, [[cell or "" for cell in row] for row in rows])
             for page in selected
-            for index, rows in enumerate(page.extract_tables(), start=1)
+            for index, rows in enumerate(page.extract_tables(settings), start=1)
         ]
