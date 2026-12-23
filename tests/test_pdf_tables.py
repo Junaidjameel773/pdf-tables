@@ -1,3 +1,4 @@
+import csv
 import json
 
 import pytest
@@ -6,7 +7,7 @@ from fpdf import FPDF
 
 from pdf_tables import Table, extract_tables
 from pdf_tables.api import app
-from pdf_tables.cli import main
+from pdf_tables.cli import main, to_csv, write_files
 from pdf_tables.extract import select_pages
 
 ROWS = [["Item", "Qty"], ["Apple", "3"], ["Pear, green", ""]]
@@ -105,6 +106,47 @@ def test_unknown_strategy(table_pdf, capsys):
     with pytest.raises(SystemExit):
         main([str(table_pdf), "--strategy", "magic"])
     assert "invalid choice: 'magic'" in capsys.readouterr().err
+
+
+def test_output_dir_csv(table_pdf, tmp_path):
+    out = tmp_path / "new" / "out"
+    assert main([str(table_pdf), "--output-dir", str(out)]) == 0
+    assert sorted(path.name for path in out.iterdir()) == ["tables-p1-t1.csv", "tables-p2-t1.csv"]
+    with open(out / "tables-p1-t1.csv", encoding="utf-8", newline="") as file:
+        assert list(csv.reader(file)) == ROWS
+
+
+def test_output_dir_json(table_pdf, tmp_path):
+    out = tmp_path / "out"
+    assert main([str(table_pdf), "--format", "json", "--output-dir", str(out)]) == 0
+    assert [path.name for path in out.iterdir()] == ["tables.json"]
+    tables = json.loads((out / "tables.json").read_text(encoding="utf-8"))
+    assert [table["rows"] for table in tables] == [ROWS, ROWS]
+
+
+def test_output_dir_keeps_existing_files_without_force(table_pdf, tmp_path, capsys):
+    existing = tmp_path / "tables-p2-t1.csv"
+    existing.write_text("keep me")
+    args = [str(table_pdf), "--output-dir", str(tmp_path)]
+    assert main(args) == 1
+    assert "tables-p2-t1.csv already exists, use --force" in capsys.readouterr().err
+    assert existing.read_text() == "keep me"
+    assert not (tmp_path / "tables-p1-t1.csv").exists()
+
+    assert main([*args, "--force"]) == 0
+    assert existing.read_text().startswith("Item,Qty")
+
+
+def test_csv_files_round_trip(tmp_path):
+    rows = [["naïve ☕", 'say "hi"'], ["two\nlines", "a,b"], ["win\r\ndows", ""]]
+    write_files(tmp_path, {"t.csv": to_csv(Table(1, 1, rows))}, force=False)
+    with open(tmp_path / "t.csv", encoding="utf-8", newline="") as file:
+        assert list(csv.reader(file)) == rows
+
+
+def test_output_dir_is_a_file(table_pdf, capsys):
+    assert main([str(table_pdf), "--output-dir", str(table_pdf)]) == 1
+    assert "error: cannot write to" in capsys.readouterr().err
 
 
 def test_health():
