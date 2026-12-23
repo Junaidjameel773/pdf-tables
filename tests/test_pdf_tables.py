@@ -7,6 +7,7 @@ from fpdf import FPDF
 from pdf_tables import Table, extract_tables
 from pdf_tables.api import app
 from pdf_tables.cli import main
+from pdf_tables.extract import select_pages
 
 ROWS = [["Item", "Qty"], ["Apple", "3"], ["Pear, green", ""]]
 
@@ -48,6 +49,33 @@ def test_cli_unreadable_file(tmp_path, capsys):
     assert main([str(bad)]) == 1
     assert main([str(tmp_path / "missing.pdf")]) == 1
     assert "error: cannot read" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("spec", "expected"),
+    [("2", [2]), ("1,3-5", [1, 3, 4, 5]), (" 4 - 5 , 1", [1, 4, 5]), ("2-3,3,2", [2, 3])],
+)
+def test_select_pages(spec, expected):
+    assert select_pages(spec, 5) == expected
+
+
+@pytest.mark.parametrize("spec", ["", "a", "1,", "-2", "1-", "3-1", "0", "6", "4-6"])
+def test_select_pages_rejects_invalid_input(spec):
+    with pytest.raises(ValueError, match="page range"):
+        select_pages(spec, 5)
+
+
+def test_cli_pages(table_pdf, capsys):
+    assert main([str(table_pdf), "--format", "json", "--pages", "2"]) == 0
+    assert [table["page"] for table in json.loads(capsys.readouterr().out)] == [2]
+
+
+@pytest.mark.parametrize("spec", ["x", "3"])
+def test_cli_invalid_pages(table_pdf, capsys, spec):
+    assert main([str(table_pdf), "--pages", spec]) == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err.startswith("error: ")
 
 
 def test_health():
