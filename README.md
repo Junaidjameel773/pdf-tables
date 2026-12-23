@@ -27,7 +27,7 @@ Scanned PDFs without a text layer are out of scope: run OCR on them first.
 | Health endpoint | Available |
 | Page selection | Available |
 | Text-based strategy for tables without ruling lines | Available |
-| One CSV file per table | Planned |
+| One CSV file per table | Available |
 | Lattice detection with merged cells | Planned |
 | Automatic strategy selection | Planned |
 | PDF upload endpoint | Planned |
@@ -84,7 +84,12 @@ uv run pdf-tables report.pdf                 # CSV, tables separated by a blank 
 uv run pdf-tables report.pdf --format json
 uv run pdf-tables report.pdf --pages 1,3-5   # only these pages, numbered from 1
 uv run pdf-tables report.pdf --strategy text # tables without ruling lines
+uv run pdf-tables report.pdf --output-dir out # one CSV file per table
 ```
+
+With `--output-dir`, CSV files are named `report-p1-t1.csv` (page 1, table 1) and JSON goes to a
+single `report.json`. The directory is created if needed, and the written paths are printed. If any
+of the files already exists, nothing is written unless you add `--force`.
 
 The default strategy, `lines`, needs ruling lines around cells. `text` infers rows and columns from
 word alignment instead; it can also pick up ordinary paragraphs, so combine it with `--pages`.
@@ -101,8 +106,8 @@ JSON output is a list of tables. `page` and `index` both start at 1.
 ]
 ```
 
-The command exits with status 1 and prints an error if the file cannot be read, or if
-`--pages` is malformed or names a page outside the document.
+The command exits with status 1 and prints an error if the file cannot be read, if
+`--pages` is malformed or names a page outside the document, or if output files cannot be written.
 
 ### Python
 

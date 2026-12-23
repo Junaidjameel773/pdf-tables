@@ -2,13 +2,15 @@
 
 import argparse
 import csv
+import io
 import json
 import sys
 from dataclasses import asdict
+from pathlib import Path
 
 from pdfplumber.utils.exceptions import PdfminerException
 
-from pdf_tables.extract import STRATEGIES, extract_tables
+from pdf_tables.extract import STRATEGIES, Table, extract_tables
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -23,6 +25,15 @@ def main(argv: list[str] | None = None) -> int:
         default="lines",
         help="find tables by ruling lines or by text alignment (default: lines)",
     )
+    parser.add_argument(
+        "-o",
+        "--output-dir",
+        type=Path,
+        help="write files here instead of stdout: one CSV per table, or a single JSON file",
+    )
+    parser.add_argument(
+        "--force", action="store_true", help="overwrite existing files in the output directory"
+    )
     args = parser.parse_args(argv)
 
     try:
@@ -34,16 +45,41 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return 1
 
+    stem = Path(args.pdf).stem
     if args.format == "json":
-        print(json.dumps([asdict(table) for table in tables], indent=2, ensure_ascii=False))
+        text = json.dumps([asdict(table) for table in tables], indent=2, ensure_ascii=False)
+        files = {f"{stem}.json": f"{text}\n"}
+    else:
+        files = {f"{stem}-p{table.page}-t{table.index}.csv": to_csv(table) for table in tables}
+
+    if args.output_dir is None:
+        print("\n".join(files.values()), end="")  # blank line separates CSV tables
         return 0
 
-    writer = csv.writer(sys.stdout, lineterminator="\n")
-    for position, table in enumerate(tables):
-        if position:
-            print()  # blank line separates tables
-        writer.writerows(table.rows)
+    try:
+        write_files(args.output_dir, files, args.force)
+    except OSError as exc:
+        print(f"error: cannot write to {args.output_dir}: {exc}", file=sys.stderr)
+        return 1
     return 0
+
+
+def to_csv(table: Table) -> str:
+    buffer = io.StringIO()
+    csv.writer(buffer, lineterminator="\n").writerows(table.rows)
+    return buffer.getvalue()
+
+
+def write_files(directory: Path, files: dict[str, str], force: bool) -> None:
+    """Write every file and print its path. Without `force`, write nothing if one exists."""
+    directory.mkdir(parents=True, exist_ok=True)
+    existing = [name for name in files if (directory / name).exists()]
+    if existing and not force:
+        raise FileExistsError(f"{', '.join(existing)} already exists, use --force to overwrite")
+    for name, text in files.items():
+        # newline="" keeps line breaks inside cells intact on every platform
+        (directory / name).write_text(text, encoding="utf-8", newline="")
+        print(directory / name)
 
 
 if __name__ == "__main__":
