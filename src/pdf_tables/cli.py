@@ -10,6 +10,7 @@ from pathlib import Path
 
 from pdfplumber.utils.exceptions import PdfminerException
 
+from pdf_tables import llm
 from pdf_tables.extract import STRATEGIES, Table, extract_tables
 
 
@@ -35,10 +36,19 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--force", action="store_true", help="overwrite existing files in the output directory"
     )
+    parser.add_argument(
+        "--llm-cleanup",
+        action="store_true",
+        help="send the rows of tables with empty cells to the Claude API to repair split or "
+        "shifted cells; needs PDF_TABLES_LLM_API_KEY",
+    )
     args = parser.parse_args(argv)
 
     try:
+        client = llm.create_client() if args.llm_cleanup else None
         tables = extract_tables(args.pdf, args.pages, args.strategy)
+        if client:
+            tables = llm.clean_tables(client, tables)
     except (OSError, PdfminerException) as exc:
         print(f"error: cannot read {args.pdf}: {exc!r}", file=sys.stderr)
         return 1
