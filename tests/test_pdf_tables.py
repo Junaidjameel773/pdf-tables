@@ -15,6 +15,26 @@ def test_extract_tables(table_pdf):
     assert extract_tables(table_pdf) == [Table(1, 1, ROWS), Table(2, 1, ROWS)]
 
 
+def test_two_tables_on_one_page(two_tables_pdf):
+    assert extract_tables(two_tables_pdf) == [Table(1, 1, ROWS), Table(1, 2, BORDERLESS_ROWS)]
+
+
+@pytest.mark.parametrize(("output_format", "expected"), [("csv", ""), ("json", "[]\n")])
+def test_pdf_without_tables(no_tables_pdf, capsys, output_format, expected):
+    assert extract_tables(no_tables_pdf) == []
+    assert main([str(no_tables_pdf), "--format", output_format]) == 0
+    assert capsys.readouterr().out == expected
+
+
+def test_encrypted_pdf(encrypted_pdf, capsys):
+    with pytest.raises(ValueError, match="encrypted"):
+        extract_tables(encrypted_pdf)
+    assert main([str(encrypted_pdf)]) == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err == "error: the PDF is encrypted and needs a password\n"
+
+
 def test_cli_csv(table_pdf, capsys):
     assert main([str(table_pdf)]) == 0
     block = 'Item,Qty\nApple,3\n"Pear, green",\n'
