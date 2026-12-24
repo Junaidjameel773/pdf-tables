@@ -31,6 +31,22 @@ def accuracy(expected, found):
     return len(matching) / len(expected.keys() | found.keys())
 
 
+@pytest.mark.parametrize(
+    ("found", "share"),
+    [
+        pytest.param([[["a", "b"], ["c", ""]]], 1, id="same"),
+        pytest.param([[["a", "b"], ["c", "x"]]], 3 / 4, id="wrong-text"),
+        pytest.param([[["a", "b"]]], 2 / 4, id="missing-row"),
+        pytest.param([[["a", "b", ""], ["c", "", ""]]], 4 / 6, id="extra-column"),
+        pytest.param([[["", "a", "b"], ["", "c", ""]]], 0, id="shifted"),
+        pytest.param([[["a", "b"], ["c", ""]], [["d"]]], 4 / 5, id="extra-table"),
+        pytest.param([], 0, id="nothing"),
+    ],
+)
+def test_accuracy_score(found, share):
+    assert accuracy([[["a", "b"], ["c", ""]]], found) == pytest.approx(share)
+
+
 def limitation(fixture, strategy, reason):
     # strict: when a limitation is fixed, the test fails until the mark is removed
     mark = pytest.mark.xfail(reason=reason, raises=AssertionError, strict=True)
