@@ -20,8 +20,14 @@ pdf-tables = "pdf_tables.cli:main"
 [project.urls]
 Repository = "https://github.com/Junaidjameel773/pdf-tables"
 
+[project.optional-dependencies]
+llm = [
+    "anthropic>=2.25.0",
+]
+
 [dependency-groups]
 dev = [
+    "anthropic>=2.25.0",
     "fpdf2>=2.8",
     "httpx2>=2.18.1",
     "pytest>=8.3",

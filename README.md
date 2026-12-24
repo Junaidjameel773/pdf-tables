@@ -13,8 +13,8 @@
 
 pdf-tables pulls tables out of text-based PDFs and returns plain rows. It starts with
 [pdfplumber](https://github.com/jsvine/pdfplumber) and adds a Camelot-style lattice detector for
-ruled tables with merged cells. An optional LLM pass for tables that still come out messy is planned.
-The LLM pass will be off by default, so documents stay on your machine unless you enable it.
+ruled tables with merged cells. An [optional LLM pass](#llm-cleanup) repairs tables that still come
+out messy. It is off by default, so documents stay on your machine unless you enable it.
 
 Scanned PDFs without a text layer are out of scope: run OCR on them first.
 
@@ -32,12 +32,12 @@ Scanned PDFs without a text layer are out of scope: run OCR on them first.
 | Lattice detection with merged cells | Available |
 | Automatic strategy selection | Available |
 | PDF upload endpoint with JSON and CSV responses | Available |
-| Optional LLM cleanup fallback | Planned |
+| Optional LLM cleanup fallback (command line) | Available |
 | Docker image | Planned |
 
 ## Architecture
 
-Dashed parts are planned.
+The dashed part is optional and only available from the command line.
 
 ```mermaid
 flowchart LR
@@ -73,8 +73,8 @@ No configuration is needed. These environment variables are optional and listed 
 | Variable | Default | Purpose | Status |
 | --- | --- | --- | --- |
 | `PDF_TABLES_MAX_UPLOAD_MB` | `20` | Largest PDF the API accepts, in megabytes | Available |
-| `PDF_TABLES_LLM_API_KEY` | empty | Enables LLM cleanup when set | Planned |
-| `PDF_TABLES_LLM_MODEL` | empty | Model used for LLM cleanup | Planned |
+| `PDF_TABLES_LLM_API_KEY` | empty | Claude API key, required by `--llm-cleanup` | Available |
+| `PDF_TABLES_LLM_MODEL` | `claude-opus-5-6` | Claude model used by `--llm-cleanup` | Available |
 
 ## Usage
 
@@ -125,6 +125,27 @@ found the table.
 
 The command exits with status 1 and prints an error if the file cannot be read or needs a password,
 if `--pages` is malformed or names a page outside the document, or if output files cannot be written.
+
+### LLM cleanup
+
+`--llm-cleanup` asks the [Claude API](https://platform.claude.com/docs) to repair cells that were
+split or shifted into the wrong column. It needs the `llm` extra and an API key:
+
+```bash
+uv sync --extra llm
+export PDF_TABLES_LLM_API_KEY=...
+uv run pdf-tables report.pdf --llm-cleanup
+```
+
+**What leaves your machine:** all extracted rows of each table that has at least one empty cell, since
+split and shifted cells leave gaps. They are sent to Anthropic, one request per table, which is billed
+to your key. The PDF, its file name, text outside those tables and tables without empty cells are not
+sent. Without `--llm-cleanup` nothing is sent, even if the key is set.
+
+A response is only used if it is a rectangular list of rows with exactly the same characters as the
+original, apart from spaces. Otherwise, or if the request fails or times out, the original rows are
+kept and a warning is printed. This check cannot tell whether text was moved to the right cell, so
+review the result.
 
 ### Python
 
