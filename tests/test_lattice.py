@@ -1,8 +1,9 @@
 import pdfplumber
 import pytest
-from conftest import new_pdf, save
+from conftest import MERGED_ROWS, ROWS, new_pdf, save
 
-from pdf_tables.lattice import TOLERANCE, find_grids
+from pdf_tables import Table, extract_tables
+from pdf_tables.lattice import TOLERANCE, find_grids, read_tables
 
 
 @pytest.fixture
@@ -85,3 +86,40 @@ def test_isolated_lines_are_not_a_grid(grids, lines):
 def test_loose_line_touching_a_table_is_ignored(grids):
     (grid,) = grids(*box(100, 100, 300, 160), (300, 130, 400, 130))
     assert grid.rows == pytest.approx([100, 160])
+
+
+def test_merged_cells(merged_pdf):
+    assert extract_tables(merged_pdf, strategy="lattice") == [Table(1, 1, MERGED_ROWS)]
+
+
+def test_simple_table_matches_lines_strategy(table_pdf):
+    tables = extract_tables(table_pdf, strategy="lattice")
+    assert [table.rows for table in tables] == [ROWS, ROWS]
+    assert tables == extract_tables(table_pdf, strategy="lines")
+
+
+def test_block_spanning_rows_and_columns(tmp_path):
+    """A 2x2 merge keeps all its lines of text, in reading order, at its top-left position."""
+    pdf = new_pdf(unit="pt")
+    for line in [*box(100, 100, 400, 190), (100, 160, 400, 160), (300, 100, 300, 190)]:
+        pdf.line(*line)
+    pdf.line(300, 130, 400, 130)
+    pdf.line(200, 160, 200, 190)
+    for x, y, text in [(190, 120, "big cell"), (110, 150, "second line"), (310, 120, "a")]:
+        pdf.text(x, y, text)
+    for x, y, text in [(310, 150, "b"), (110, 180, "c"), (210, 180, "d"), (310, 180, "e")]:
+        pdf.text(x, y, text)
+    pdf.text(100, 300, "outside")
+    (table,) = extract_tables(save(pdf, tmp_path / "block.pdf"), strategy="lattice")
+    assert table.rows == [["big cell second line", "", "a"], ["", "", "b"], ["c", "d", "e"]]
+
+
+def test_word_goes_to_the_cell_around_its_centre(tmp_path):
+    pdf = new_pdf(unit="pt")
+    for line in [*box(100, 100, 300, 130), (200, 100, 200, 130)]:
+        pdf.line(*line)
+    pdf.text(190, 120, "overflowing")
+    (grid_table,) = extract_tables(save(pdf, tmp_path / "centre.pdf"), strategy="lattice")
+    assert grid_table.rows == [["overflowing"]]
+    with pdfplumber.open(tmp_path / "centre.pdf") as document:
+        assert read_tables(document.pages[0]) == [[["", " overflowing"]]]

@@ -1,7 +1,9 @@
-"""Find table grids from the vector lines on a page."""
+"""Read ruled tables, including merged cells, from the vector lines on a page."""
 
+from bisect import bisect
 from collections.abc import Iterable
 from dataclasses import dataclass
+from itertools import product
 from typing import NamedTuple
 
 from pdfplumber.page import Page
@@ -24,11 +26,65 @@ class Grid:
 
     columns: list[float]  # x of every column boundary, left to right
     rows: list[float]  # y of every row boundary, top to bottom
+    segments: frozenset[Segment]  # the lines themselves; one missing between cells merges them
 
     @property
     def bbox(self) -> tuple[float, float, float, float]:
         """Left, top, right, bottom."""
         return self.columns[0], self.rows[0], self.columns[-1], self.rows[-1]
+
+    def has_line(self, vertical: bool, position: float, at: float) -> bool:
+        """Whether the boundary at `position` is drawn at the point `at` along it."""
+        return any(
+            segment.vertical == vertical
+            and segment.position == position
+            and segment.start <= at <= segment.end
+            for segment in self.segments
+        )
+
+
+def read_tables(page: Page) -> list[list[list[str]]]:
+    """Return the rows of every ruled table on the page."""
+    words = page.extract_words()
+    return [read_rows(grid, words) for grid in find_grids(page)]
+
+
+def read_rows(grid: Grid, words: list[dict]) -> list[list[str]]:
+    """Put each word in the cell around its centre; merged cells use their top-left position."""
+    origins = merged_origins(grid)
+    rows = [["" for _ in grid.columns[1:]] for _ in grid.rows[1:]]
+    for word in words:
+        row = bisect(grid.rows, (word["top"] + word["bottom"]) / 2) - 1
+        column = bisect(grid.columns, (word["x0"] + word["x1"]) / 2) - 1
+        if (row, column) in origins:
+            row, column = origins[row, column]
+            rows[row][column] += f" {word['text']}"
+    return rows
+
+
+def merged_origins(grid: Grid) -> dict[tuple[int, int], tuple[int, int]]:
+    """Map every (row, column) to the first position of the cell it is part of."""
+    last_row, last_column = len(grid.rows) - 2, len(grid.columns) - 2
+    origins: dict[tuple[int, int], tuple[int, int]] = {}
+    # Rows are visited top to bottom, so each merged cell is first reached at its origin
+    for origin in product(range(last_row + 1), range(last_column + 1)):
+        pending = [origin]
+        while pending:
+            row, column = cell = pending.pop()
+            if cell in origins:
+                continue
+            origins[cell] = origin
+            x = (grid.columns[column] + grid.columns[column + 1]) / 2
+            y = (grid.rows[row] + grid.rows[row + 1]) / 2
+            if column > 0 and not grid.has_line(True, grid.columns[column], y):
+                pending.append((row, column - 1))
+            if column < last_column and not grid.has_line(True, grid.columns[column + 1], y):
+                pending.append((row, column + 1))
+            if row > 0 and not grid.has_line(False, grid.rows[row], x):
+                pending.append((row - 1, column))
+            if row < last_row and not grid.has_line(False, grid.rows[row + 1], x):
+                pending.append((row + 1, column))
+    return origins
 
 
 def find_grids(page: Page) -> list[Grid]:
@@ -52,7 +108,7 @@ def find_grids(page: Page) -> list[Grid]:
                 pending.extend(crossings.pop(segment))
         columns = sorted({segment.position for segment in connected if segment.vertical})
         rows = sorted({segment.position for segment in connected if not segment.vertical})
-        grids.append(Grid(columns, rows))
+        grids.append(Grid(columns, rows, frozenset(connected)))
     return sorted(grids, key=lambda grid: (grid.rows[0], grid.columns[0]))
 
 

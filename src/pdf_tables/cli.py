@@ -23,7 +23,8 @@ def main(argv: list[str] | None = None) -> int:
         "--strategy",
         choices=STRATEGIES,
         default="lines",
-        help="find tables by ruling lines or by text alignment (default: lines)",
+        help="find tables by ruling lines, by ruling lines with merged cells, "
+        "or by text alignment (default: lines)",
     )
     parser.add_argument(
         "-o",

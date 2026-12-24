@@ -1,4 +1,4 @@
-"""Table extraction built on pdfplumber."""
+"""Table extraction, shared by the CLI and the API."""
 
 import re
 from dataclasses import dataclass
@@ -7,9 +7,12 @@ from pathlib import Path
 
 import pdfplumber
 from pdfminer.pdfdocument import PDFPasswordIncorrect
+from pdfplumber.page import Page
 from pdfplumber.utils.exceptions import PdfminerException
 
-STRATEGIES = ("lines", "text")  # names match pdfplumber's own strategies
+from pdf_tables import lattice
+
+STRATEGIES = ("lines", "lattice", "text")
 
 
 @dataclass(frozen=True)
@@ -43,24 +46,31 @@ def normalize_rows(rows: list[list[str | None]]) -> list[list[str]]:
     return [list(row) for row in zip(*columns, strict=True) if any(row)]
 
 
+def read_page(page: Page, strategy: str) -> list[list[list[str | None]]]:
+    """Return the raw rows of every table one strategy finds on a page."""
+    if strategy == "lattice":
+        return lattice.read_tables(page)
+    # The other names match pdfplumber's own strategies
+    return page.extract_tables({"vertical_strategy": strategy, "horizontal_strategy": strategy})
+
+
 def extract_tables(
     path: str | Path, pages: str | None = None, strategy: str = "lines"
 ) -> list[Table]:
-    """Return every table pdfplumber finds, in page order, with normalized rows.
+    """Return every table found, in page order, with normalized rows.
 
     Empty cells become "". Tables without any text are skipped.
 
     `pages` limits extraction to 1-based pages, for example "1,3-5". Malformed ranges and
     pages outside the document raise ValueError.
 
-    `strategy` is "lines" for tables with ruling lines or "text" to infer rows and columns from
-    word alignment. Anything else raises ValueError.
+    `strategy` is "lines" for tables with ruling lines, "lattice" for ruled tables with merged
+    cells, or "text" to infer rows and columns from word alignment. Anything else raises ValueError.
 
     A PDF that needs a password raises ValueError.
     """
     if strategy not in STRATEGIES:
         raise ValueError(f"unknown strategy {strategy!r}, expected one of: {', '.join(STRATEGIES)}")
-    settings = {"vertical_strategy": strategy, "horizontal_strategy": strategy}
     try:
         pdf = pdfplumber.open(path)
     except PdfminerException as exc:
@@ -73,7 +83,7 @@ def extract_tables(
             selected = [pdf.pages[number - 1] for number in select_pages(pages, len(pdf.pages))]
         tables = []
         for page in selected:
-            normalized = (normalize_rows(rows) for rows in page.extract_tables(settings))
+            normalized = (normalize_rows(rows) for rows in read_page(page, strategy))
             for index, rows in enumerate(filter(None, normalized), start=1):
                 tables.append(Table(page.page_number, index, rows))
         return tables
