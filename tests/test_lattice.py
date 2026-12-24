@@ -89,13 +89,13 @@ def test_loose_line_touching_a_table_is_ignored(grids):
 
 
 def test_merged_cells(merged_pdf):
-    assert extract_tables(merged_pdf, strategy="lattice") == [Table(1, 1, MERGED_ROWS)]
+    assert extract_tables(merged_pdf, strategy="lattice") == [Table(1, 1, MERGED_ROWS, "lattice")]
 
 
 def test_simple_table_matches_lines_strategy(table_pdf):
-    tables = extract_tables(table_pdf, strategy="lattice")
-    assert [table.rows for table in tables] == [ROWS, ROWS]
-    assert tables == extract_tables(table_pdf, strategy="lines")
+    for strategy in ("lattice", "lines"):
+        tables = extract_tables(table_pdf, strategy=strategy)
+        assert [table.rows for table in tables] == [ROWS, ROWS]
 
 
 def test_block_spanning_rows_and_columns(tmp_path):

@@ -12,11 +12,17 @@ from pdf_tables.extract import normalize_rows, select_pages
 
 
 def test_extract_tables(table_pdf):
-    assert extract_tables(table_pdf) == [Table(1, 1, ROWS), Table(2, 1, ROWS)]
+    assert extract_tables(table_pdf) == [
+        Table(1, 1, ROWS, "lines"),
+        Table(2, 1, ROWS, "lines"),
+    ]
 
 
 def test_two_tables_on_one_page(two_tables_pdf):
-    assert extract_tables(two_tables_pdf) == [Table(1, 1, ROWS), Table(1, 2, BORDERLESS_ROWS)]
+    assert extract_tables(two_tables_pdf) == [
+        Table(1, 1, ROWS, "lines"),
+        Table(1, 2, BORDERLESS_ROWS, "lines"),
+    ]
 
 
 @pytest.mark.parametrize(("output_format", "expected"), [("csv", ""), ("json", "[]\n")])
@@ -44,7 +50,7 @@ def test_cli_csv(table_pdf, capsys):
 def test_cli_json(table_pdf, capsys):
     assert main([str(table_pdf), "--format", "json"]) == 0
     tables = json.loads(capsys.readouterr().out)
-    assert tables[0] == {"page": 1, "index": 1, "rows": ROWS}
+    assert tables[0] == {"page": 1, "index": 1, "rows": ROWS, "strategy": "lines"}
 
 
 def test_cli_unreadable_file(tmp_path, capsys):
@@ -83,7 +89,7 @@ def test_cli_invalid_pages(table_pdf, capsys, spec):
 
 
 def test_text_strategy(borderless_pdf, capsys):
-    assert extract_tables(borderless_pdf) == []
+    assert extract_tables(borderless_pdf, strategy="lines") == []
     assert main([str(borderless_pdf), "--format", "json", "--strategy", "text"]) == 0
     (table,) = json.loads(capsys.readouterr().out)
     assert table["rows"] == BORDERLESS_ROWS
@@ -109,7 +115,7 @@ def test_tables_without_text_are_skipped(tmp_path):
     add_table(pdf, [["", ""], ["", ""]])
     pdf.ln(20)
     add_table(pdf, ROWS)
-    assert extract_tables(save(pdf, tmp_path / "blank.pdf")) == [Table(1, 1, ROWS)]
+    assert extract_tables(save(pdf, tmp_path / "blank.pdf")) == [Table(1, 1, ROWS, "lines")]
 
 
 def test_unknown_strategy(table_pdf, capsys):
@@ -151,7 +157,7 @@ def test_output_dir_keeps_existing_files_without_force(table_pdf, tmp_path, caps
 
 def test_csv_files_round_trip(tmp_path):
     rows = [["naïve ☕", 'say "hi"'], ["two\nlines", "a,b"], ["win\r\ndows", ""]]
-    write_files(tmp_path, {"t.csv": to_csv(Table(1, 1, rows))}, force=False)
+    write_files(tmp_path, {"t.csv": to_csv(Table(1, 1, rows, "lines"))}, force=False)
     with open(tmp_path / "t.csv", encoding="utf-8", newline="") as file:
         assert list(csv.reader(file)) == rows
 
