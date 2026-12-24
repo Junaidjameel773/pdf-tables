@@ -2,31 +2,13 @@ import csv
 import json
 
 import pytest
+from conftest import BORDERLESS_ROWS, ROWS, add_table, new_pdf, save
 from fastapi.testclient import TestClient
-from fpdf import FPDF
 
 from pdf_tables import Table, extract_tables
 from pdf_tables.api import app
 from pdf_tables.cli import main, to_csv, write_files
 from pdf_tables.extract import normalize_rows, select_pages
-
-ROWS = [["Item", "Qty"], ["Apple", "3"], ["Pear, green", ""]]
-BORDERLESS_ROWS = [["Item", "Qty"], ["Apple", "3"], ["Pear", "5"], ["Plum", "8"]]
-
-
-@pytest.fixture
-def table_pdf(tmp_path):
-    """A two-page PDF with the same ruled table on each page."""
-    pdf = FPDF()
-    pdf.set_font("Helvetica", size=12)
-    for _ in range(2):
-        pdf.add_page()
-        with pdf.table() as table:
-            for row in ROWS:
-                table.row(row)
-    path = tmp_path / "tables.pdf"
-    pdf.output(str(path))
-    return path
 
 
 def test_extract_tables(table_pdf):
@@ -80,19 +62,6 @@ def test_cli_invalid_pages(table_pdf, capsys, spec):
     assert captured.err.startswith("error: ")
 
 
-@pytest.fixture
-def borderless_pdf(tmp_path):
-    pdf = FPDF()
-    pdf.set_font("Helvetica", size=12)
-    pdf.add_page()
-    with pdf.table(borders_layout="NONE") as table:
-        for row in BORDERLESS_ROWS:
-            table.row(row)
-    path = tmp_path / "borderless.pdf"
-    pdf.output(str(path))
-    return path
-
-
 def test_text_strategy(borderless_pdf, capsys):
     assert extract_tables(borderless_pdf) == []
     assert main([str(borderless_pdf), "--format", "json", "--strategy", "text"]) == 0
@@ -116,17 +85,11 @@ def test_normalize_rows(rows, expected):
 
 
 def test_tables_without_text_are_skipped(tmp_path):
-    pdf = FPDF()
-    pdf.set_font("Helvetica", size=12)
-    pdf.add_page()
-    for rows in ([["", ""], ["", ""]], ROWS):
-        with pdf.table() as table:
-            for row in rows:
-                table.row(row)
-        pdf.ln(20)
-    path = tmp_path / "blank.pdf"
-    pdf.output(str(path))
-    assert extract_tables(path) == [Table(1, 1, ROWS)]
+    pdf = new_pdf()
+    add_table(pdf, [["", ""], ["", ""]])
+    pdf.ln(20)
+    add_table(pdf, ROWS)
+    assert extract_tables(save(pdf, tmp_path / "blank.pdf")) == [Table(1, 1, ROWS)]
 
 
 def test_unknown_strategy(table_pdf, capsys):

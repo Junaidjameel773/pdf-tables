@@ -6,6 +6,8 @@ from itertools import zip_longest
 from pathlib import Path
 
 import pdfplumber
+from pdfminer.pdfdocument import PDFPasswordIncorrect
+from pdfplumber.utils.exceptions import PdfminerException
 
 STRATEGIES = ("lines", "text")  # names match pdfplumber's own strategies
 
@@ -53,11 +55,19 @@ def extract_tables(
 
     `strategy` is "lines" for tables with ruling lines or "text" to infer rows and columns from
     word alignment. Anything else raises ValueError.
+
+    A PDF that needs a password raises ValueError.
     """
     if strategy not in STRATEGIES:
         raise ValueError(f"unknown strategy {strategy!r}, expected one of: {', '.join(STRATEGIES)}")
     settings = {"vertical_strategy": strategy, "horizontal_strategy": strategy}
-    with pdfplumber.open(path) as pdf:
+    try:
+        pdf = pdfplumber.open(path)
+    except PdfminerException as exc:
+        if exc.args and isinstance(exc.args[0], PDFPasswordIncorrect):
+            raise ValueError("the PDF is encrypted and needs a password") from exc
+        raise
+    with pdf:
         selected = pdf.pages
         if pages is not None:
             selected = [pdf.pages[number - 1] for number in select_pages(pages, len(pdf.pages))]
