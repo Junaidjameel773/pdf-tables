@@ -30,7 +30,7 @@ Scanned PDFs without a text layer are out of scope: run OCR on them first.
 | One CSV file per table | Available |
 | Whitespace cleanup, empty rows and columns removed | Available |
 | Lattice detection with merged cells | Available |
-| Automatic strategy selection | Planned |
+| Automatic strategy selection | Available |
 | PDF upload endpoint | Planned |
 | Optional LLM cleanup fallback | Planned |
 | Docker image | Planned |
@@ -93,22 +93,32 @@ With `--output-dir`, CSV files are named `report-p1-t1.csv` (page 1, table 1) an
 single `report.json`. The directory is created if needed, and the written paths are printed. If any
 of the files already exists, nothing is written unless you add `--force`.
 
-The default strategy, `lines`, needs ruling lines around cells. `lattice` does too, but treats a
-missing line between two cells as a merge: the text goes to the top-left position and the other
-positions stay empty. `text` infers rows and columns from word alignment instead; it can also pick up
-ordinary paragraphs, so combine it with `--pages`.
+| Strategy | How it finds tables |
+| --- | --- |
+| `auto` (default) | Tries the ones below in this order on each page and keeps the first usable result |
+| `lines` | Ruling lines around cells |
+| `lattice` | Ruling lines, where a missing line between two cells means they are merged: the text goes to the top-left position and the other positions stay empty |
+| `text` | Word alignment, without lines. It can also pick up ordinary paragraphs, so combine it with `--pages` |
+
+For `auto`, a result is usable if it has a table with at least two rows and two columns in which no
+more than half of the cells are empty. A `text` table must also not split any word between columns,
+which filters out most paragraphs. If nothing is usable, ruled tables are returned anyway and `text`
+results are dropped, so try `--strategy text` if a table without lines is missing. One strategy is
+used for the whole page: next to a ruled table, a table without lines is not found.
 
 Line breaks and repeated spaces inside a cell become one space. Rows and columns that are entirely
 empty are removed, and every row of a table has the same length.
 
-JSON output is a list of tables. `page` and `index` both start at 1.
+JSON output is a list of tables. `page` and `index` both start at 1, and `strategy` is the one that
+found the table.
 
 ```json
 [
   {
     "page": 1,
     "index": 1,
-    "rows": [["Item", "Qty"], ["Apple", "3"]]
+    "rows": [["Item", "Qty"], ["Apple", "3"]],
+    "strategy": "lines"
   }
 ]
 ```
