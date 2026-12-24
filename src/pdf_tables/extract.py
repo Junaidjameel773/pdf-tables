@@ -4,6 +4,7 @@ import re
 from dataclasses import dataclass
 from itertools import zip_longest
 from pathlib import Path
+from typing import BinaryIO
 
 import pdfplumber
 from pdfminer.pdfdocument import PDFPasswordIncorrect
@@ -89,9 +90,11 @@ def is_usable(rows: list[list[str]]) -> bool:
 
 
 def extract_tables(
-    path: str | Path, pages: str | None = None, strategy: str = "auto"
+    path: str | Path | BinaryIO, pages: str | None = None, strategy: str = "auto"
 ) -> list[Table]:
     """Return every table found, in page order, with normalized rows.
+
+    `path` can also be a binary file object, which is left open.
 
     Empty cells become "". Tables without any text are skipped.
 

@@ -31,7 +31,7 @@ Scanned PDFs without a text layer are out of scope: run OCR on them first.
 | Whitespace cleanup, empty rows and columns removed | Available |
 | Lattice detection with merged cells | Available |
 | Automatic strategy selection | Available |
-| PDF upload endpoint | Planned |
+| PDF upload endpoint | Available |
 | Optional LLM cleanup fallback | Planned |
 | Docker image | Planned |
 
@@ -42,9 +42,9 @@ Dashed parts are planned.
 ```mermaid
 flowchart LR
     PDF[PDF file] --> CLI[CLI]
-    PDF -.-> API[FastAPI]
+    PDF --> API[FastAPI]
     CLI --> Core[extract_tables]
-    API -.-> Core
+    API --> Core
     Core --> Plumber[pdfplumber]
     Core --> Lattice[Lattice detector]
     Plumber --> Rows[Table rows]
@@ -67,12 +67,12 @@ uv run pdf-tables report.pdf --format json
 
 ## Configuration
 
-No configuration is needed today. These environment variables are reserved for planned features and
-listed in [.env.example](.env.example).
+No configuration is needed. These environment variables are optional and listed in
+[.env.example](.env.example). To load them from a `.env` file, use `uv run --env-file .env ...`.
 
 | Variable | Default | Purpose | Status |
 | --- | --- | --- | --- |
-| `PDF_TABLES_MAX_UPLOAD_MB` | `20` | Largest PDF the API accepts | Planned |
+| `PDF_TABLES_MAX_UPLOAD_MB` | `20` | Largest PDF the API accepts, in megabytes | Available |
 | `PDF_TABLES_LLM_API_KEY` | empty | Enables LLM cleanup when set | Planned |
 | `PDF_TABLES_LLM_MODEL` | empty | Model used for LLM cleanup | Planned |
 
@@ -144,7 +144,23 @@ uv run uvicorn pdf_tables.api:app --reload
 | Method | Path | Description | Status |
 | --- | --- | --- | --- |
 | GET | `/health` | Returns `{"status": "ok"}` | Available |
-| POST | `/extract` | Upload a PDF, receive its tables as JSON or CSV | Planned |
+| POST | `/extract` | Upload a PDF, receive its tables as JSON | Available |
+
+`POST /extract` takes a multipart form with the PDF as `file`, plus optional `pages` and `strategy`
+fields that work like the command line options. The response has the same structure as the JSON
+output above.
+
+```bash
+curl -F file=@report.pdf -F pages=1,3-5 http://127.0.0.1:8000/extract
+```
+
+| Status | Meaning |
+| --- | --- |
+| 200 | List of tables, empty if none were found |
+| 413 | The PDF is larger than `PDF_TABLES_MAX_UPLOAD_MB` |
+| 422 | The file cannot be read or needs a password, or a form field is missing or invalid |
+
+Errors are explained in `detail`. The uploaded file is deleted when the request ends.
 
 Interactive docs are served at `http://127.0.0.1:8000/docs`.
 

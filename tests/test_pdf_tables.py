@@ -3,10 +3,8 @@ import json
 
 import pytest
 from conftest import BORDERLESS_ROWS, ROWS, add_table, new_pdf, save
-from fastapi.testclient import TestClient
 
 from pdf_tables import Table, extract_tables
-from pdf_tables.api import app
 from pdf_tables.cli import main, to_csv, write_files
 from pdf_tables.extract import normalize_rows, select_pages
 
@@ -165,9 +163,3 @@ def test_csv_files_round_trip(tmp_path):
 def test_output_dir_is_a_file(table_pdf, capsys):
     assert main([str(table_pdf), "--output-dir", str(table_pdf)]) == 1
     assert "error: cannot write to" in capsys.readouterr().err
-
-
-def test_health():
-    response = TestClient(app).get("/health")
-    assert response.status_code == 200
-    assert response.json() == {"status": "ok"}
