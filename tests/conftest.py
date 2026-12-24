@@ -7,8 +7,8 @@ ROWS = [["Item", "Qty"], ["Apple", "3"], ["Pear, green", ""]]
 BORDERLESS_ROWS = [["Item", "Qty"], ["Apple", "3"], ["Pear", "5"], ["Plum", "8"]]
 
 
-def new_pdf():
-    pdf = FPDF()
+def new_pdf(unit="mm"):
+    pdf = FPDF(unit=unit)
     pdf.set_font("Helvetica", size=12)
     pdf.add_page()
     return pdf
