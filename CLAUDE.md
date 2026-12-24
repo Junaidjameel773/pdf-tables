@@ -11,6 +11,7 @@
 ## Layout
 
 - `src/pdf_tables/extract.py`: extraction core, shared by the CLI and the API
+- `src/pdf_tables/lattice.py`: table grid detection from page lines
 - `src/pdf_tables/cli.py`: `pdf-tables` command
 - `src/pdf_tables/api.py`: FastAPI app
 - `tests/`: pytest suite; test PDFs are generated with fpdf2, never committed
