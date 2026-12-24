@@ -174,6 +174,7 @@ Interactive docs are served at `http://127.0.0.1:8000/docs`.
 ```bash
 uv sync                      # install dependencies
 uv run pytest                # run tests
+uv run pytest -s tests/test_accuracy.py  # show the accuracy of each strategy
 uv run ruff check            # lint
 uv run ruff format           # format
 ```
