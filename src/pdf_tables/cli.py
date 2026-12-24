@@ -51,7 +51,7 @@ def main(argv: list[str] | None = None) -> int:
         text = json.dumps([asdict(table) for table in tables], indent=2, ensure_ascii=False)
         files = {f"{stem}.json": f"{text}\n"}
     else:
-        files = {f"{stem}-p{table.page}-t{table.index}.csv": to_csv(table) for table in tables}
+        files = csv_files(stem, tables)
 
     if args.output_dir is None:
         print("\n".join(files.values()), end="")  # blank line separates CSV tables
@@ -63,6 +63,11 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: cannot write to {args.output_dir}: {exc}", file=sys.stderr)
         return 1
     return 0
+
+
+def csv_files(stem: str, tables: list[Table]) -> dict[str, str]:
+    """Map a file name such as report-p1-t2.csv to the CSV text of each table."""
+    return {f"{stem}-p{table.page}-t{table.index}.csv": to_csv(table) for table in tables}
 
 
 def to_csv(table: Table) -> str:

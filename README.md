@@ -31,7 +31,7 @@ Scanned PDFs without a text layer are out of scope: run OCR on them first.
 | Whitespace cleanup, empty rows and columns removed | Available |
 | Lattice detection with merged cells | Available |
 | Automatic strategy selection | Available |
-| PDF upload endpoint | Available |
+| PDF upload endpoint with JSON and CSV responses | Available |
 | Optional LLM cleanup fallback | Planned |
 | Docker image | Planned |
 
@@ -144,19 +144,24 @@ uv run uvicorn pdf_tables.api:app --reload
 | Method | Path | Description | Status |
 | --- | --- | --- | --- |
 | GET | `/health` | Returns `{"status": "ok"}` | Available |
-| POST | `/extract` | Upload a PDF, receive its tables as JSON | Available |
+| POST | `/extract` | Upload a PDF, receive its tables as JSON or CSV | Available |
 
 `POST /extract` takes a multipart form with the PDF as `file`, plus optional `pages` and `strategy`
 fields that work like the command line options. The response has the same structure as the JSON
 output above.
 
+Add `format=csv` for CSV. One table is returned as a CSV file, several as a zip with one CSV file per
+table. File names follow the command line: `report-p1-t1.csv`, or `report.zip` for the zip.
+
 ```bash
 curl -F file=@report.pdf -F pages=1,3-5 http://127.0.0.1:8000/extract
+curl -F file=@report.pdf -F format=csv -OJ http://127.0.0.1:8000/extract  # save under its own name
 ```
 
 | Status | Meaning |
 | --- | --- |
-| 200 | List of tables, empty if none were found |
+| 200 | The tables. In JSON, the list is empty if none were found |
+| 404 | No tables were found, only with `format=csv` |
 | 413 | The PDF is larger than `PDF_TABLES_MAX_UPLOAD_MB` |
 | 422 | The file cannot be read or needs a password, or a form field is missing or invalid |
 

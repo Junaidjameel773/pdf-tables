@@ -1,5 +1,7 @@
 import asyncio
+import io
 import threading
+import zipfile
 
 import pytest
 from conftest import BORDERLESS_ROWS, ROWS
@@ -40,6 +42,30 @@ def test_pdf_without_tables(no_tables_pdf):
     response = upload(no_tables_pdf.read_bytes())
     assert response.status_code == 200
     assert response.json() == []
+
+
+def test_csv_with_one_table(merged_pdf):
+    response = upload(merged_pdf.read_bytes(), format="csv")
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "text/csv; charset=utf-8"
+    assert response.headers["content-disposition"].endswith("''report-p1-t1.csv")
+    assert response.text == "Region,Sales,\n,Q1,Q2\nNorth,10,12\n"
+
+
+def test_csv_with_several_tables(two_tables_pdf):
+    response = upload(two_tables_pdf.read_bytes(), format="csv")
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "application/zip"
+    assert response.headers["content-disposition"].endswith("''report.zip")
+    with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
+        assert archive.namelist() == ["report-p1-t1.csv", "report-p1-t2.csv"]
+        assert archive.read("report-p1-t1.csv") == b'Item,Qty\nApple,3\n"Pear, green",\n'
+
+
+def test_csv_without_tables(no_tables_pdf):
+    response = upload(no_tables_pdf.read_bytes(), format="csv")
+    assert response.status_code == 404
+    assert response.json() == {"detail": "no tables found"}
 
 
 @pytest.mark.parametrize("content", [b"", b"not a pdf", b"%PDF-1.4\ntruncated"])
