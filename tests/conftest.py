@@ -5,6 +5,7 @@ from fpdf import FPDF
 
 ROWS = [["Item", "Qty"], ["Apple", "3"], ["Pear, green", ""]]
 BORDERLESS_ROWS = [["Item", "Qty"], ["Apple", "3"], ["Pear", "5"], ["Plum", "8"]]
+MERGED_ROWS = [["Region", "Sales", ""], ["", "Q1", "Q2"], ["North", "10", "12"]]
 
 
 def new_pdf(unit="mm"):
@@ -41,6 +42,19 @@ def borderless_pdf(tmp_path):
     pdf = new_pdf()
     add_table(pdf, BORDERLESS_ROWS, borders_layout="NONE")
     return save(pdf, tmp_path / "borderless.pdf")
+
+
+@pytest.fixture
+def merged_pdf(tmp_path):
+    """A ruled table where "Region" spans two rows and "Sales" spans two columns."""
+    pdf = new_pdf()
+    with pdf.table(num_heading_rows=2) as table:
+        header = table.row()
+        header.cell("Region", rowspan=2)
+        header.cell("Sales", colspan=2)
+        table.row(["Q1", "Q2"])
+        table.row(["North", "10", "12"])
+    return save(pdf, tmp_path / "merged.pdf")
 
 
 @pytest.fixture
