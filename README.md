@@ -12,8 +12,8 @@
 </div>
 
 pdf-tables pulls tables out of text-based PDFs and returns plain rows. It starts with
-[pdfplumber](https://github.com/jsvine/pdfplumber), and is growing a Camelot-style lattice detector
-for ruled tables with merged cells, plus an optional LLM pass for tables that still come out messy.
+[pdfplumber](https://github.com/jsvine/pdfplumber) and adds a Camelot-style lattice detector for
+ruled tables with merged cells. An optional LLM pass for tables that still come out messy is planned.
 The LLM pass will be off by default, so documents stay on your machine unless you enable it.
 
 Scanned PDFs without a text layer are out of scope: run OCR on them first.
@@ -29,7 +29,7 @@ Scanned PDFs without a text layer are out of scope: run OCR on them first.
 | Text-based strategy for tables without ruling lines | Available |
 | One CSV file per table | Available |
 | Whitespace cleanup, empty rows and columns removed | Available |
-| Lattice detection with merged cells | Planned |
+| Lattice detection with merged cells | Available |
 | Automatic strategy selection | Planned |
 | PDF upload endpoint | Planned |
 | Optional LLM cleanup fallback | Planned |
@@ -46,9 +46,9 @@ flowchart LR
     CLI --> Core[extract_tables]
     API -.-> Core
     Core --> Plumber[pdfplumber]
-    Core -.-> Lattice[Lattice detector]
+    Core --> Lattice[Lattice detector]
     Plumber --> Rows[Table rows]
-    Lattice -.-> Rows
+    Lattice --> Rows
     Rows -.-> LLM[Optional LLM cleanup]
     Rows --> Out[CSV or JSON]
     LLM -.-> Out
@@ -84,6 +84,7 @@ listed in [.env.example](.env.example).
 uv run pdf-tables report.pdf                 # CSV, tables separated by a blank line
 uv run pdf-tables report.pdf --format json
 uv run pdf-tables report.pdf --pages 1,3-5   # only these pages, numbered from 1
+uv run pdf-tables report.pdf --strategy lattice # ruled tables with merged cells
 uv run pdf-tables report.pdf --strategy text # tables without ruling lines
 uv run pdf-tables report.pdf --output-dir out # one CSV file per table
 ```
@@ -92,8 +93,10 @@ With `--output-dir`, CSV files are named `report-p1-t1.csv` (page 1, table 1) an
 single `report.json`. The directory is created if needed, and the written paths are printed. If any
 of the files already exists, nothing is written unless you add `--force`.
 
-The default strategy, `lines`, needs ruling lines around cells. `text` infers rows and columns from
-word alignment instead; it can also pick up ordinary paragraphs, so combine it with `--pages`.
+The default strategy, `lines`, needs ruling lines around cells. `lattice` does too, but treats a
+missing line between two cells as a merge: the text goes to the top-left position and the other
+positions stay empty. `text` infers rows and columns from word alignment instead; it can also pick up
+ordinary paragraphs, so combine it with `--pages`.
 
 Line breaks and repeated spaces inside a cell become one space. Rows and columns that are entirely
 empty are removed, and every row of a table has the same length.
