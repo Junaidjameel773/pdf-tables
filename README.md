@@ -110,8 +110,8 @@ JSON output is a list of tables. `page` and `index` both start at 1.
 ]
 ```
 
-The command exits with status 1 and prints an error if the file cannot be read, if
-`--pages` is malformed or names a page outside the document, or if output files cannot be written.
+The command exits with status 1 and prints an error if the file cannot be read or needs a password,
+if `--pages` is malformed or names a page outside the document, or if output files cannot be written.
 
 ### Python
 
