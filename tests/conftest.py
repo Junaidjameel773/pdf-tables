@@ -68,6 +68,16 @@ def two_tables_pdf(tmp_path):
 
 
 @pytest.fixture
+def mixed_pdf(tmp_path):
+    """A ruled table and a table without ruling lines on one page."""
+    pdf = new_pdf()
+    add_table(pdf, ROWS)
+    pdf.ln(20)
+    add_table(pdf, BORDERLESS_ROWS, borders_layout="NONE")
+    return save(pdf, tmp_path / "mixed.pdf")
+
+
+@pytest.fixture
 def no_tables_pdf(tmp_path):
     """One line of text and no table."""
     pdf = new_pdf()
