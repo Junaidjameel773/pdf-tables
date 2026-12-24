@@ -7,7 +7,7 @@ import pytest
 from conftest import BORDERLESS_ROWS, ROWS
 from fastapi.testclient import TestClient
 
-from pdf_tables import api
+from pdf_tables import Table, api
 
 client = TestClient(api.app)
 
@@ -66,6 +66,30 @@ def test_csv_without_tables(no_tables_pdf):
     response = upload(no_tables_pdf.read_bytes(), format="csv")
     assert response.status_code == 404
     assert response.json() == {"detail": "no tables found"}
+
+
+@pytest.mark.parametrize(
+    ("pdf_name", "disposition"),
+    [
+        ("my report.pdf", "filename=\"my report.zip\"; filename*=UTF-8''my%20report.zip"),
+        ("café.pdf", "filename=\"caf_.zip\"; filename*=UTF-8''caf%C3%A9.zip"),
+        ('a"\r\nX-Evil: 1.pdf', "filename=\"a___X-Evil_ 1.zip\"; filename*=UTF-8''a%22"),
+        ("../../up.pdf", "filename=\"up.zip\"; filename*=UTF-8''up.zip"),
+        ("C:\\docs\\up.pdf", "filename=\"up.zip\"; filename*=UTF-8''up.zip"),
+    ],
+)
+def test_csv_file_names_are_safe(pdf_name, disposition):
+    tables = [Table(1, index, ROWS, "lines") for index in (1, 2)]
+    response = api.csv_response(pdf_name, tables)
+    header = response.headers["content-disposition"]
+    assert header.startswith(f"attachment; {disposition}")
+    assert "\r" not in header and "\n" not in header
+    with zipfile.ZipFile(io.BytesIO(response.body)) as archive:
+        assert not any("/" in name or "\\" in name for name in archive.namelist())
+
+
+def test_unknown_format(table_pdf):
+    assert upload(table_pdf.read_bytes(), format="xml").status_code == 422
 
 
 @pytest.mark.parametrize("content", [b"", b"not a pdf", b"%PDF-1.4\ntruncated"])
