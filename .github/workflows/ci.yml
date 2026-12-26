@@ -18,3 +18,18 @@ jobs:
       - run: uv run ruff check
       - run: uv run ruff format --check
       - run: uv run pytest
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - run: docker build -t pdf-tables .
+      - run: docker run -d --name api -p 8000:8000 pdf-tables
+      - name: Check /health
+        run: curl --fail --silent --show-error --retry 10 --retry-all-errors --retry-delay 1 http://127.0.0.1:8000/health
+      - name: Check that the user is not root and dev dependencies are absent
+        run: |
+          test "$(docker exec api id -u)" != 0
+          docker exec api python -c "import sys, importlib.util as u; sys.exit(any(map(u.find_spec, ['pytest', 'fpdf'])))"
+      - if: failure()
+        run: docker logs api
