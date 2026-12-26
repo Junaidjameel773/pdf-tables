@@ -78,6 +78,9 @@ No configuration is needed. These environment variables are optional and listed 
 
 ## Usage
 
+This section is the reference. The [usage guide](docs/usage.md) has worked examples and
+troubleshooting for scanned, encrypted and borderless PDFs.
+
 ### Command line
 
 ```bash
