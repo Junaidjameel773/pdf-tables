@@ -34,6 +34,7 @@ Scanned PDFs without a text layer are out of scope: run OCR on them first.
 | PDF upload endpoint with JSON and CSV responses | Available |
 | Optional LLM cleanup fallback (command line) | Available |
 | Docker image for the HTTP API | Available |
+| Wheel and sdist attached to GitHub releases, from v0.3.0 | Available |
 
 ## Architecture
 
@@ -214,6 +215,11 @@ uv run pytest -s tests/test_accuracy.py  # show the accuracy of each strategy
 uv run ruff check            # lint
 uv run ruff format           # format
 ```
+
+To release, set the version with `uv version X.Y.Z`, describe it in [CHANGELOG.md](CHANGELOG.md) and
+merge both. Then create the release `vX.Y.Z` on GitHub or push that tag. A workflow runs the checks
+and attaches the wheel and sdist, and fails if the tag does not match the version. The package is not
+on PyPI.
 
 ## Roadmap
 

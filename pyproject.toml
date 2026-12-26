@@ -1,6 +1,6 @@
 [project]
 name = "pdf-tables"
-version = "0.1.0"
+version = "0.3.0"
 description = "Extract tables from PDFs to CSV or JSON, from the command line or over HTTP."
 readme = "README.md"
 license = "MIT"
