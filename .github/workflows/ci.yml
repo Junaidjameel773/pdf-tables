@@ -31,5 +31,11 @@ jobs:
         run: |
           test "$(docker exec api id -u)" != 0
           docker exec api python -c "import sys, importlib.util as u; sys.exit(any(map(u.find_spec, ['pytest', 'fpdf'])))"
+      - uses: astral-sh/setup-uv@v10.4.2
+      - name: Run the curl commands from the usage guide
+        run: |
+          uv run python docs/make_sample.py
+          grep -E '^(\$ )?curl ' docs/usage.md | sed 's/^\$ //' | bash -ex
+          unzip -t report.zip
       - if: failure()
         run: docker logs api
