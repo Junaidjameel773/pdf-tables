@@ -33,7 +33,7 @@ Scanned PDFs without a text layer are out of scope: run OCR on them first.
 | Automatic strategy selection | Available |
 | PDF upload endpoint with JSON and CSV responses | Available |
 | Optional LLM cleanup fallback (command line) | Available |
-| Docker image | Planned |
+| Docker image for the HTTP API | Available |
 
 ## Architecture
 
@@ -189,6 +189,18 @@ curl -F file=@report.pdf -F format=csv -OJ http://127.0.0.1:8000/extract  # save
 Errors are explained in `detail`. The uploaded file is deleted when the request ends.
 
 Interactive docs are served at `http://127.0.0.1:8000/docs`.
+
+### Docker
+
+The image serves the HTTP API as a non-root user. It is not published, so build it first:
+
+```bash
+docker build -t pdf-tables .
+docker run --rm -p 8000:8000 pdf-tables
+```
+
+To change the upload limit, add `-e PDF_TABLES_MAX_UPLOAD_MB=50` to `docker run`. The API has no
+authentication, so use `-p 127.0.0.1:8000:8000` if other machines should not reach it.
 
 ## Development
 
